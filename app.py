@@ -51,6 +51,7 @@ CIUDADES = pd.DataFrame([
     ("Ica", -14.0678, -75.7286),
 ], columns=["nombre", "lat", "lng"])
 
+# Datos de respaldo si falla el scraping
 CUSCO_HISTORICO = pd.DataFrame({
     "Ciudad_Destino": ["Asunción", "Fuerte Olimpo", "Pedro Juan Caballero", "Ciudad del Este",
                         "Foz do Iguacu", "Encarnación", "Salta", "Tucumán", "Santa Cruz", "Sucre"],
@@ -202,9 +203,6 @@ def update_results(df, title, city):
     st.session_state.titulo = title
     st.session_state.map_key += 1
 
-# ==========================================
-# NUEVA FUNCIÓN PARA LIMPIAR DATOS
-# ==========================================
 def clear_session_state():
     for k in ["resultados", "promedio", "historico"]: st.session_state[k] = None
     st.session_state["bloques"] = []
@@ -212,14 +210,8 @@ def clear_session_state():
     st.session_state["lat_base"], st.session_state["lng_base"], st.session_state["nombre_base"] = -9.0, -75.0, "Perú"
     st.session_state["titulo"] = "Resultados de las 10 ciudades"
     st.session_state["map_key"] = st.session_state.get("map_key", 0) + 1
-    
-    # Limpiar campos de texto
-    for k in ["dia", "mes", "anio", "hora", "minuto", "segundo", "ubicacion"]: 
-        st.session_state[k] = ""
-    
-    # Limpiar selectores y uploader
-    for k in ["bloque_historico", "last_loaded_block", "historico_upload"]: 
-        st.session_state.pop(k, None)
+    for k in ["dia", "mes", "anio", "hora", "minuto", "segundo", "ubicacion"]: st.session_state[k] = ""
+    for k in ["bloque_historico", "last_loaded_block", "historico_upload"]: st.session_state.pop(k, None)
 
 def excel_bytes(df):
     buf = BytesIO()
@@ -245,17 +237,19 @@ with st.sidebar:
     st.divider()
     st.header("📁 Histórico de datos")
     uploaded = st.file_uploader("Cargar archivo Excel histórico (.xlsx)", type=["xlsx"], key="historico_upload")
-    default_path = Path("D:/RESULTADOS REPOSITORIOS/Datos_Masivos_Cenit.xlsx")
+    
+    # =====================================================================
+    # CORRECCIÓN CLAVE: Ruta relativa para que funcione en internet
+    # =====================================================================
+    default_path = Path("Datos_Masivos_Cenit.xlsx") 
+    
     load_offline = st.button("Cargar archivo masivo (offline)", use_container_width=True)
     if st.session_state.historico is not None and st.session_state.bloques:
         selected_block = st.selectbox("Selecciona un bloque histórico", st.session_state.bloques, key="bloque_historico")
     else:
         selected_block = None
         st.selectbox("Selecciona un bloque histórico", ["Carga el histórico primero"], disabled=True)
-    
-    # BOTÓN DE LIMPIAR AGREGADO AQUÍ
     st.button("🧹 Limpiar datos", use_container_width=True, on_click=clear_session_state)
-    
     st.divider()
     st.header("📏 Datos del gnomon")
     gnomon_height = st.number_input("Altura del gnomon (cm)", min_value=1.0, value=100.0, step=1.0)
@@ -283,7 +277,9 @@ if load_offline:
     try:
         if uploaded is not None: historical_source = pd.read_excel(uploaded)
         elif default_path.exists(): historical_source = pd.read_excel(default_path)
-        else: st.warning("Selecciona el archivo Excel."); historical_source = None
+        else: 
+            st.warning("Selecciona el archivo Excel. No se encontró la ruta por defecto.")
+            historical_source = None
         if historical_source is not None:
             hist = normalize_history(historical_source)
             st.session_state.historico = hist
